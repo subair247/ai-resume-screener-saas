@@ -1,3 +1,4 @@
+import hashlib
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException
 from sqlalchemy.orm import Session
 import os
@@ -60,7 +61,7 @@ async def upload_resume(file: UploadFile = File(None), db: Session = Depends(get
             candidate_name = "Candidate User"
         
     email_match = re.search(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+", text)
-    candidate_email = email_match.group(0) if email_match else f"{clean_name.lower().replace(' ', '')}@domain.com"
+    candidate_email = email_match.group(0) if email_match else "noemail-" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:12] + "@local.invalid"
     
     try:
         existing_candidate = db.query(Candidate).filter(Candidate.email == candidate_email).first()

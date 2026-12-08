@@ -21,3 +21,5 @@ google-generativeai
 tabulate
 psycopg2-binary
 tabulate
+scikit-learn
+numpy
