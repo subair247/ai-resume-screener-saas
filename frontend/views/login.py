@@ -3,38 +3,7 @@ from frontend.utils.api_client import login_user, register_user
 
 
 def render():
-    st.markdown(
-        """
-        <div style="text-align: center; padding: 1.5rem 0 0.75rem 0;">
-            <span style="
-                background: rgba(56, 189, 248, 0.14);
-                color: #38BDF8;
-                border: 1px solid rgba(56, 189, 248, 0.35);
-                padding: 4px 14px;
-                border-radius: 999px;
-                font-size: 0.78rem;
-                font-weight: 600;
-                letter-spacing: 0.06em;
-            ">
-                AI-POWERED TALENT INTELLIGENCE
-            </span>
-            <h1 style="
-                margin: 0.65rem 0 0.25rem 0;
-                font-size: 2.35rem;
-                font-weight: 800;
-                background: linear-gradient(90deg, #F8FAFC 0%, #7DD3FC 50%, #A5B4FC 100%);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
-            ">
-                AI Resume Screener SaaS
-            </h1>
-            <p style="color: #94A3B8; font-size: 0.98rem; margin-bottom: 1.5rem;">
-                Hybrid Vector + Gemini 2.5 Flash Candidate Ranking &amp; Gap Analytics
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.markdown("<div style='padding-top: 2.5rem;'></div>", unsafe_allow_html=True)
 
     _, center_col, _ = st.columns([1, 1.35, 1])
 
