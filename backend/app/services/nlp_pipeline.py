@@ -1,5 +1,5 @@
-import gc
 import logging
+import re
 import numpy as np
 from sklearn.feature_extraction.text import HashingVectorizer
 
@@ -14,6 +14,21 @@ _LEXICAL_VECTORIZER = HashingVectorizer(
     ngram_range=(1, 2),
     token_pattern=r"(?u)\b[a-zA-Z][a-zA-Z+#.]{1,}\b",
 )
+
+_SKILL_PATTERN = re.compile(
+    r"\b("
+    r"python|java|javascript|typescript|c\+\+|c#|sql|nosql|html|css|bash|"
+    r"react|next\.js|node\.js|express|fastapi|django|flask|streamlit|gradio|"
+    r"postgresql|mysql|mongodb|sqlite|supabase|redis|firebase|"
+    r"pytorch|tensorflow|keras|scikit-learn|pandas|numpy|spacy|nltk|opencv|"
+    r"langchain|langgraph|crewai|faiss|rag|llm|gemini|openai|hugging\s?face|transformers|"
+    r"docker|kubernetes|aws|gcp|azure|git|github|linux|ci/cd|rest\s?api|graphql|"
+    r"tableau|power\s?bi|excel|seo|sem|crm|salesforce|hubspot|google\s?analytics|"
+    r"marketing|branding|finance|accounting|audit|sap|agile|scrum"
+    r")\b",
+    re.IGNORECASE,
+)
+
 
 def get_embedding(text: str) -> list[float]:
     try:
@@ -30,16 +45,14 @@ def get_embedding(text: str) -> list[float]:
         logger.exception("Failed to generate lexical embedding: %s", e)
         return [0.0] * _VECTOR_DIM
 
-def extract_entities(text: str):
-    import spacy
 
-    nlp = spacy.load("en_core_web_sm")
-    doc = nlp(text)
-    skills = [ent.text for ent in doc.ents if ent.label_ in ["ORG", "PRODUCT", "SKILL"]]
-    result = list(set(skills))
-
-    del nlp
-    del doc
-    gc.collect()
-
-    return result
+def extract_entities(text: str) -> list[str]:
+    if not text:
+        return []
+    matches = _SKILL_PATTERN.findall(text)
+    seen = {}
+    for m in matches:
+        key = m.strip().lower()
+        if key not in seen:
+            seen[key] = m.strip()
+    return list(seen.values())
