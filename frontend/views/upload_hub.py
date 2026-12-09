@@ -88,8 +88,10 @@ def render():
 
         if not df.empty and "score" in df.columns:
             df = df.sort_values(by="score", ascending=False).reset_index(drop=True)
+            df.insert(0, "rank", range(1, len(df) + 1))
 
-        st.dataframe(df, hide_index=True, use_container_width=True)
+        display_df = df.drop(columns=["candidate_id"], errors="ignore")
+        st.dataframe(display_df, hide_index=True, use_container_width=True)
 
         if not df.empty and "name" in df.columns and "score" in df.columns:
             if len(df) > 1:
