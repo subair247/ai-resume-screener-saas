@@ -19,7 +19,7 @@ st.set_page_config(
 
 API_URL = "https://ai-resume-screener-saas.onrender.com"
 
-
+@st.cache_data
 def get_ai_background_svg_b64() -> str:
     svg = """
     <svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">

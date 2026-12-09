@@ -17,6 +17,9 @@ def render():
 
         if not df.empty and "score" in df.columns:
             df = df.sort_values(by="score", ascending=False).reset_index(drop=True)
+            df.insert(0, "rank", range(1, len(df) + 1))
+
+        df = df.drop(columns=["candidate_id"], errors="ignore")
 
         st.subheader("Overview Metrics")
         col1, col2, col3 = st.columns(3)
