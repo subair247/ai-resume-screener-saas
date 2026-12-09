@@ -9,6 +9,13 @@ API_URL = "https://ai-resume-screener-saas.onrender.com"
 
 
 def render():
+    if "persisted_job_title" not in st.session_state:
+        st.session_state["persisted_job_title"] = ""
+    if "persisted_job_desc" not in st.session_state:
+        st.session_state["persisted_job_desc"] = ""
+    if "uploaded_batch_names" not in st.session_state:
+        st.session_state["uploaded_batch_names"] = []
+
     st.title("Resume Screening Hub")
 
     st.subheader("Bulk Resume Upload & Batch Processing")
@@ -20,24 +27,51 @@ def render():
         with st.spinner("Processing multiple candidate resumes..."):
             success_count = 0
             batch_ids = []
+            batch_names = []
             for file in uploaded_files:
                 res = upload_resume(file)
                 if res.status_code == 200:
                     success_count += 1
-                    cid = res.json().get("candidate_id")
+                    data = res.json()
+                    cid = data.get("candidate_id")
+                    cname = data.get("name") or file.name
                     if cid is not None and cid not in batch_ids:
                         batch_ids.append(cid)
+                        batch_names.append(f"{cname} ({file.name})")
 
             st.session_state["current_batch_ids"] = batch_ids
+            st.session_state["uploaded_batch_names"] = batch_names
             st.session_state["matched_results"] = []
             st.success(
                 f"Successfully processed {success_count} out of {len(uploaded_files)} candidate resumes!"
             )
 
+    if st.session_state.get("uploaded_batch_names"):
+        col_info, col_reset = st.columns([4.5, 1])
+        with col_info:
+            loaded_list = " • ".join(st.session_state["uploaded_batch_names"])
+            st.info(
+                f"**Active Session Batch ({len(st.session_state['uploaded_batch_names'])} resumes ready):** {loaded_list}"
+            )
+        with col_reset:
+            if st.button("Clear Batch", use_container_width=True):
+                st.session_state["current_batch_ids"] = []
+                st.session_state["uploaded_batch_names"] = []
+                st.session_state["matched_results"] = []
+                st.session_state["persisted_job_title"] = ""
+                st.session_state["persisted_job_desc"] = ""
+                st.rerun()
+
     st.markdown("---")
     st.subheader("Match Candidates with Job Description")
-    job_title = st.text_input("Job Title")
-    job_desc = st.text_area("Job Description")
+
+    job_title = st.text_input("Job Title", value=st.session_state["persisted_job_title"])
+    st.session_state["persisted_job_title"] = job_title
+
+    job_desc = st.text_area(
+        "Job Description", value=st.session_state["persisted_job_desc"], height=180
+    )
+    st.session_state["persisted_job_desc"] = job_desc
 
     if st.button("Run Screening"):
         batch_ids = st.session_state.get("current_batch_ids", [])
@@ -151,7 +185,7 @@ def render():
             st.subheader("Individual Candidate Deep-Dive")
 
             candidate_options = {
-                f"{row['name']} ({row.get('email', 'N/A')}) — {row['score']}%": idx
+                f"#{row.get('rank', idx + 1)} {row['name']} ({row.get('email', 'N/A')}) — {row['score']}%": idx
                 for idx, row in df.iterrows()
             }
             selected_label = st.selectbox(
@@ -298,7 +332,7 @@ def render():
 
             for _, row in df.iterrows():
                 with st.expander(
-                    f"Improvement Tips for {row['name']} (Score: {row['score']}%)"
+                    f"#{row.get('rank', '')} Improvement Tips for {row['name']} (Score: {row['score']}%)"
                 ):
                     if "missing_keywords" in row and row["missing_keywords"]:
                         st.warning(
