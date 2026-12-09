@@ -1,4 +1,3 @@
-import hashlib
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -20,10 +19,17 @@ def render():
     if uploaded_files and st.button("Upload & Process Batch"):
         with st.spinner("Processing multiple candidate resumes..."):
             success_count = 0
+            batch_ids = []
             for file in uploaded_files:
                 res = upload_resume(file)
                 if res.status_code == 200:
                     success_count += 1
+                    cid = res.json().get("candidate_id")
+                    if cid is not None and cid not in batch_ids:
+                        batch_ids.append(cid)
+
+            st.session_state["current_batch_ids"] = batch_ids
+            st.session_state["matched_results"] = []
             st.success(
                 f"Successfully processed {success_count} out of {len(uploaded_files)} candidate resumes!"
             )
@@ -34,35 +40,41 @@ def render():
     job_desc = st.text_area("Job Description")
 
     if st.button("Run Screening"):
-        with st.spinner("Evaluating candidates against the job description..."):
-            res = match_candidates(job_title, job_desc)
-            if res.status_code == 200:
-                try:
-                    data = res.json()
-                    if isinstance(data, list):
-                        st.session_state["matched_results"] = data
-                    elif isinstance(data, dict):
-                        st.session_state["matched_results"] = data.get(
-                            "matched_candidates",
-                            data.get("results", data.get("data", [])),
-                        )
-                    else:
-                        st.session_state["matched_results"] = []
+        batch_ids = st.session_state.get("current_batch_ids", [])
+        if not batch_ids:
+            st.warning(
+                "Please upload and process resumes in this session first before running screening."
+            )
+        else:
+            with st.spinner("Evaluating candidates against the job description..."):
+                res = match_candidates(job_title, job_desc, candidate_ids=batch_ids)
+                if res.status_code == 200:
+                    try:
+                        data = res.json()
+                        if isinstance(data, list):
+                            st.session_state["matched_results"] = data
+                        elif isinstance(data, dict):
+                            st.session_state["matched_results"] = data.get(
+                                "matched_candidates",
+                                data.get("results", data.get("data", [])),
+                            )
+                        else:
+                            st.session_state["matched_results"] = []
 
-                    if st.session_state["matched_results"]:
-                        st.success(
-                            f"Matching completed successfully! Found {len(st.session_state['matched_results'])} candidates."
-                        )
-                    else:
-                        st.warning(
-                            "Matching completed, but no candidates found in the database. Please upload a resume first."
-                        )
-                except Exception as e:
-                    st.error(f"Error parsing screening data: {e}")
+                        if st.session_state["matched_results"]:
+                            st.success(
+                                f"Matching completed successfully! Found {len(st.session_state['matched_results'])} candidates."
+                            )
+                        else:
+                            st.warning(
+                                "Matching completed, but no candidates were returned for this batch."
+                            )
+                    except Exception as e:
+                        st.error(f"Error parsing screening data: {e}")
+                        st.session_state["matched_results"] = []
+                else:
+                    st.error(f"Screening failed: {res.text}")
                     st.session_state["matched_results"] = []
-            else:
-                st.error(f"Screening failed: {res.text}")
-                st.session_state["matched_results"] = []
 
     if "matched_results" in st.session_state and st.session_state["matched_results"]:
         st.markdown("---")

@@ -1,3 +1,4 @@
+import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from app.core.database import get_db
@@ -5,53 +6,41 @@ from app.models.candidate import Candidate
 from app.models.job import Job
 from app.schemas.screening_schema import JobCreate
 from app.services.nlp_pipeline import get_embedding
-from app.services.faiss_index import faiss_db
 from app.services.ai_service import evaluate_resume_against_jd, generate_interview_questions
 from app.services.email_service import send_interview_questions_email
 
 router = APIRouter(prefix="/screening", tags=["Screening & Ranking"])
 
+
 @router.post("/match")
 def match_candidates(job: JobCreate, db: Session = Depends(get_db)):
-    all_candidates = db.query(Candidate).all()
-    if not all_candidates:
+    if job.candidate_ids is not None:
+        if len(job.candidate_ids) == 0:
+            return {"matched_candidates": []}
+        candidates = db.query(Candidate).filter(Candidate.id.in_(job.candidate_ids)).all()
+    else:
+        candidates = db.query(Candidate).all()
+
+    if not candidates:
         return {"matched_candidates": []}
 
-    if faiss_db.index.ntotal == 0:
-        for cand in all_candidates:
-            text_for_embed = f"{cand.skills or ''} {cand.resume_text or ''}".strip()
-            if text_for_embed:
-                vec = get_embedding(text_for_embed)
-                faiss_db.add_vector(vec, {"candidate_id": cand.id})
-
-    job_embedding = get_embedding(job.description)
-    results = faiss_db.search(job_embedding, k=max(10, len(all_candidates)))
-
-    seen_ids = set()
+    job_vec = np.array(get_embedding(job.description), dtype=np.float64)
     ranked_candidates = []
 
-    for res in results:
-        cand_id = res["meta"].get("candidate_id")
-        if cand_id in seen_ids:
-            continue
-        seen_ids.add(cand_id)
+    for candidate in candidates:
+        text_for_embed = f"{candidate.skills or ''} {candidate.resume_text or ''}".strip()
+        cand_vec = np.array(get_embedding(text_for_embed), dtype=np.float64)
 
-        candidate = db.query(Candidate).filter(Candidate.id == cand_id).first()
-        if not candidate:
-            continue
-
-        # Calibrate cosine similarity (typical 0.25-0.80 range -> 0-100%)
-        raw_sim = res.get("similarity", 0.0)
+        # Both vectors are L2-normalized, so dot product equals cosine similarity
+        raw_sim = float(np.dot(job_vec, cand_vec))
         semantic_score = max(0.0, min(100.0, ((raw_sim - 0.25) / 0.55) * 100.0))
 
-        # Get genuine AI rubric & section breakdown
         ai_eval = evaluate_resume_against_jd(
             job_description=job.description,
             resume_text=candidate.resume_text or "",
             candidate_skills=candidate.skills or "",
         )
 
-        # Blend 30% semantic vector similarity + 70% strict AI rubric evaluation
         final_score = round((0.30 * semantic_score) + (0.70 * ai_eval["overall_score"]), 1)
         final_score = max(0.0, min(100.0, final_score))
 
@@ -107,7 +96,7 @@ def send_questions_email(candidate_id: int, job_id: int = Query(...), email: str
         questions = generate_interview_questions(job.description, candidate.resume_text)
         success = send_interview_questions_email(email, candidate.name, questions)
         if not success:
-            raise HTTPException(status_code=500, detail="Failed to send email via SMTP")
+            raise HTTPException(status_code=500, detail="Failed to send email via Brevo API")
         return {"message": "Email sent successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
