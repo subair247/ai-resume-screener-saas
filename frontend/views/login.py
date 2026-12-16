@@ -46,20 +46,35 @@ def render():
                         st.success("Logged in successfully!")
                         st.rerun()
                     else:
-                        st.error("Invalid credentials. Check your email/password or register first.")
+                        try:
+                            detail = res.json().get("detail", "Invalid email or password.")
+                        except Exception:
+                            detail = res.text or f"Login failed (HTTP {res.status_code})"
+                        st.error(f"Login failed ({res.status_code}): {detail}")
                 except requests.exceptions.Timeout:
                     st.warning("Backend server is still waking up from sleep. Wait 15 seconds and click Sign In again.")
                 except requests.exceptions.RequestException as e:
                     st.error(f"Unable to connect to backend server: {e}")
             else:
                 try:
-                    with st.spinner("Creating account (waking backend server if asleep, ~30–50s)..."):
+                    with st.spinner("Creating account and signing in..."):
                         res = register_user(clean_email, password)
-                    if res.status_code == 200:
-                        st.success("Account created successfully! Switch to Login above to sign in.")
+                    if res.status_code in (200, 201):
+                        login_res = login_user(clean_email, password)
+                        if login_res.status_code == 200:
+                            st.session_state["token"] = login_res.json()["access_token"]
+                            st.session_state["user_email"] = clean_email
+                            st.session_state["logged_in"] = True
+                            st.success(f"Account created and signed in as {clean_email}!")
+                            st.rerun()
+                        else:
+                            st.success(f"Account created for {clean_email}! Switch to Login above to sign in.")
                     else:
-                        detail = res.json().get("detail", "Registration failed")
-                        st.error(f"Registration failed: {detail}")
+                        try:
+                            detail = res.json().get("detail", "Registration failed")
+                        except Exception:
+                            detail = res.text or f"Registration failed (HTTP {res.status_code})"
+                        st.error(f"Registration failed ({res.status_code}): {detail}")
                 except requests.exceptions.Timeout:
                     st.warning("Backend server is still waking up from sleep. Wait 15 seconds and try registering again.")
                 except requests.exceptions.RequestException as e:
