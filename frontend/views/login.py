@@ -1,3 +1,4 @@
+import requests
 import streamlit as st
 from frontend.utils.api_client import login_user, register_user
 
@@ -22,21 +23,31 @@ def render():
             if not clean_email or not password:
                 st.warning("Please enter both your email and password.")
             elif choice == "Login":
-                with st.spinner("Authenticating..."):
-                    res = login_user(clean_email, password)
-                if res.status_code == 200:
-                    st.session_state["token"] = res.json()["access_token"]
-                    st.session_state["user_email"] = clean_email
-                    st.session_state["logged_in"] = True
-                    st.success("Logged in successfully!")
-                    st.rerun()
-                else:
-                    st.error("Invalid credentials. Check your email/password or register first.")
+                try:
+                    with st.spinner("Authenticating (waking backend server if asleep, ~30–50s)..."):
+                        res = login_user(clean_email, password)
+                    if res.status_code == 200:
+                        st.session_state["token"] = res.json()["access_token"]
+                        st.session_state["user_email"] = clean_email
+                        st.session_state["logged_in"] = True
+                        st.success("Logged in successfully!")
+                        st.rerun()
+                    else:
+                        st.error("Invalid credentials. Check your email/password or register first.")
+                except requests.exceptions.Timeout:
+                    st.warning("Backend server is still waking up from sleep. Wait 15 seconds and click Sign In again.")
+                except requests.exceptions.RequestException as e:
+                    st.error(f"Unable to connect to backend server: {e}")
             else:
-                with st.spinner("Creating account..."):
-                    res = register_user(clean_email, password)
-                if res.status_code == 200:
-                    st.success("Account created successfully! Switch to Login above to sign in.")
-                else:
-                    detail = res.json().get("detail", "Registration failed")
-                    st.error(f"Registration failed: {detail}")
+                try:
+                    with st.spinner("Creating account (waking backend server if asleep, ~30–50s)..."):
+                        res = register_user(clean_email, password)
+                    if res.status_code == 200:
+                        st.success("Account created successfully! Switch to Login above to sign in.")
+                    else:
+                        detail = res.json().get("detail", "Registration failed")
+                        st.error(f"Registration failed: {detail}")
+                except requests.exceptions.Timeout:
+                    st.warning("Backend server is still waking up from sleep. Wait 15 seconds and try registering again.")
+                except requests.exceptions.RequestException as e:
+                    st.error(f"Unable to connect to backend server: {e}")
