@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -8,6 +9,57 @@ from frontend.utils.api_client import upload_resume, match_candidates
 API_URL = "https://ai-resume-screener-saas.onrender.com"
 
 
+def render_safe_dataframe(df: pd.DataFrame):
+    """Render dataframe safely without crashing if pyarrow fails to import on Streamlit Cloud."""
+    try:
+        st.dataframe(df, hide_index=True, use_container_width=True)
+        return
+    except Exception:
+        pass
+
+    headers_html = "".join(
+        f"<th style='padding:12px 14px;text-align:left;color:#7DD3FC;font-size:0.82rem;"
+        f"text-transform:uppercase;letter-spacing:0.04em;border-bottom:1px solid rgba(56,189,248,0.28);'>"
+        f"{html.escape(str(col))}</th>"
+        for col in df.columns
+    )
+
+    rows_html = []
+    for _, row in df.iterrows():
+        cells = []
+        for col in df.columns:
+            val = row[col]
+            if isinstance(val, list):
+                tags = "".join(
+                    f"<span style='display:inline-block;background:rgba(56,189,248,0.16);"
+                    f"color:#E0F2FE;border:1px solid rgba(56,189,248,0.32);border-radius:999px;"
+                    f"padding:2px 8px;margin:2px 4px 2px 0;font-size:0.75rem;'>"
+                    f"{html.escape(str(item))}</span>"
+                    for item in val
+                )
+                cell_content = tags or "—"
+            else:
+                cell_content = html.escape(str(val)) if pd.notna(val) else "—"
+            cells.append(
+                f"<td style='padding:11px 14px;color:#F8FAFC;font-size:0.88rem;"
+                f"border-bottom:1px solid rgba(148,163,184,0.16);vertical-align:top;'>{cell_content}</td>"
+            )
+        rows_html.append(f"<tr>{''.join(cells)}</tr>")
+
+    table_html = f"""
+    <div style="overflow-x:auto;background:rgba(15,23,42,0.82);border:1px solid rgba(99,102,241,0.35);
+                border-radius:14px;box-shadow:0 8px 24px rgba(2,6,23,0.45);margin:0.5rem 0 1rem 0;">
+        <table style="width:100%;border-collapse:collapse;font-family:sans-serif;">
+            <thead style="background:rgba(30,41,59,0.85);">
+                <tr>{headers_html}</tr>
+            </thead>
+            <tbody>{''.join(rows_html)}</tbody>
+        </table>
+    </div>
+    """
+    st.markdown(table_html, unsafe_allow_html=True)
+
+
 def render():
     if "persisted_job_title" not in st.session_state:
         st.session_state["persisted_job_title"] = ""
@@ -15,6 +67,10 @@ def render():
         st.session_state["persisted_job_desc"] = ""
     if "uploaded_batch_names" not in st.session_state:
         st.session_state["uploaded_batch_names"] = []
+    if "upload_job_title_input" not in st.session_state:
+        st.session_state["upload_job_title_input"] = st.session_state["persisted_job_title"]
+    if "upload_job_desc_input" not in st.session_state:
+        st.session_state["upload_job_desc_input"] = st.session_state["persisted_job_desc"]
 
     st.title("Resume Screening Hub")
 
@@ -60,16 +116,25 @@ def render():
                 st.session_state["matched_results"] = []
                 st.session_state["persisted_job_title"] = ""
                 st.session_state["persisted_job_desc"] = ""
+                st.session_state["upload_job_title_input"] = ""
+                st.session_state["upload_job_desc_input"] = ""
                 st.rerun()
 
     st.markdown("---")
     st.subheader("Match Candidates with Job Description")
 
-    job_title = st.text_input("Job Title", value=st.session_state["persisted_job_title"])
+    job_title = st.text_input(
+        "Job Title",
+        placeholder="Select an Active Job in the sidebar or type a Job Title...",
+        key="upload_job_title_input",
+    )
     st.session_state["persisted_job_title"] = job_title
 
     job_desc = st.text_area(
-        "Job Description", value=st.session_state["persisted_job_desc"], height=180
+        "Job Description",
+        placeholder="Select an Active Job in the sidebar or paste the Job Description here...",
+        key="upload_job_desc_input",
+        height=180,
     )
     st.session_state["persisted_job_desc"] = job_desc
 
@@ -79,9 +144,11 @@ def render():
             st.warning(
                 "Please upload and process resumes in this session first before running screening."
             )
+        elif not job_title.strip() or not job_desc.strip():
+            st.warning("Please enter or select a Job Title and Job Description before running screening.")
         else:
             with st.spinner("Evaluating candidates against the job description..."):
-                res = match_candidates(job_title, job_desc, candidate_ids=batch_ids)
+                res = match_candidates(job_title.strip(), job_desc.strip(), candidate_ids=batch_ids)
                 if res.status_code == 200:
                     try:
                         data = res.json()
@@ -125,7 +192,7 @@ def render():
             df.insert(0, "rank", range(1, len(df) + 1))
 
         display_df = df.drop(columns=["candidate_id"], errors="ignore")
-        st.dataframe(display_df, hide_index=True, use_container_width=True)
+        render_safe_dataframe(display_df)
 
         if not df.empty and "name" in df.columns and "score" in df.columns:
             if len(df) > 1:
@@ -153,30 +220,32 @@ def render():
                                 f"{sum_score}%",
                             ],
                             textposition="outside",
+                            textfont=dict(color="#F8FAFC"),
                         )
                     )
 
                 fig_compare.update_layout(
                     barmode="group",
-                    xaxis=dict(title="", showgrid=False, color="white"),
+                    xaxis=dict(title="", showgrid=False, color="#F8FAFC"),
                     yaxis=dict(
                         title="Score (%)",
                         range=[0, 115],
                         showgrid=True,
-                        gridcolor="#222",
-                        color="white",
+                        gridcolor="rgba(148, 163, 184, 0.2)",
+                        color="#F8FAFC",
                     ),
                     height=380,
                     margin=dict(l=10, r=20, t=40, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
                     plot_bgcolor="rgba(0,0,0,0)",
-                    font=dict(color="white"),
+                    font=dict(color="#F8FAFC"),
                     legend=dict(
                         orientation="h",
                         yanchor="bottom",
                         y=1.02,
                         xanchor="right",
                         x=1,
+                        font=dict(color="#F8FAFC"),
                     ),
                 )
                 st.plotly_chart(fig_compare, use_container_width=True)
@@ -195,9 +264,7 @@ def render():
             selected_row = df.iloc[candidate_options[selected_label]]
             selected_score = float(selected_row["score"])
 
-            st.markdown(
-                f"#### Candidate Status Speedometers — {selected_row['name']}"
-            )
+            st.markdown(f"#### Candidate Status Speedometers — {selected_row['name']}")
             col_g1, col_g2, col_g3 = st.columns(3)
 
             with col_g1:
@@ -205,18 +272,12 @@ def render():
                     go.Indicator(
                         mode="gauge+number",
                         value=selected_score if selected_score < 40 else 0,
-                        title={
-                            "text": "Poor (<40%)",
-                            "font": {"color": "#FF3B30", "size": 14},
-                        },
-                        number={
-                            "font": {"color": "#FF3B30", "size": 28},
-                            "suffix": "%",
-                        },
+                        title={"text": "Poor (<40%)", "font": {"color": "#F87171", "size": 14}},
+                        number={"font": {"color": "#F87171", "size": 28}, "suffix": "%"},
                         gauge={
-                            "axis": {"range": [0, 100]},
-                            "bar": {"color": "#FF3B30"},
-                            "bgcolor": "#1e1e1e",
+                            "axis": {"range": [0, 100], "tickcolor": "#E2E8F0"},
+                            "bar": {"color": "#EF4444"},
+                            "bgcolor": "#1E293B",
                         },
                     )
                 )
@@ -224,6 +285,7 @@ def render():
                     height=220,
                     margin=dict(l=10, r=10, t=30, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#F8FAFC"),
                 )
                 st.plotly_chart(fig_poor, use_container_width=True)
 
@@ -232,18 +294,12 @@ def render():
                     go.Indicator(
                         mode="gauge+number",
                         value=selected_score if 40 <= selected_score < 70 else 0,
-                        title={
-                            "text": "Average (40-70%)",
-                            "font": {"color": "#FF9500", "size": 14},
-                        },
-                        number={
-                            "font": {"color": "#FF9500", "size": 28},
-                            "suffix": "%",
-                        },
+                        title={"text": "Average (40-70%)", "font": {"color": "#FBBF24", "size": 14}},
+                        number={"font": {"color": "#FBBF24", "size": 28}, "suffix": "%"},
                         gauge={
-                            "axis": {"range": [0, 100]},
-                            "bar": {"color": "#FF9500"},
-                            "bgcolor": "#1e1e1e",
+                            "axis": {"range": [0, 100], "tickcolor": "#E2E8F0"},
+                            "bar": {"color": "#F59E0B"},
+                            "bgcolor": "#1E293B",
                         },
                     )
                 )
@@ -251,6 +307,7 @@ def render():
                     height=220,
                     margin=dict(l=10, r=10, t=30, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#F8FAFC"),
                 )
                 st.plotly_chart(fig_avg, use_container_width=True)
 
@@ -259,18 +316,12 @@ def render():
                     go.Indicator(
                         mode="gauge+number",
                         value=selected_score if selected_score >= 70 else 0,
-                        title={
-                            "text": "Excellent (>=70%)",
-                            "font": {"color": "#34C759", "size": 14},
-                        },
-                        number={
-                            "font": {"color": "#34C759", "size": 28},
-                            "suffix": "%",
-                        },
+                        title={"text": "Excellent (>=70%)", "font": {"color": "#34D399", "size": 14}},
+                        number={"font": {"color": "#34D399", "size": 28}, "suffix": "%"},
                         gauge={
-                            "axis": {"range": [0, 100]},
-                            "bar": {"color": "#34C759"},
-                            "bgcolor": "#1e1e1e",
+                            "axis": {"range": [0, 100], "tickcolor": "#E2E8F0"},
+                            "bar": {"color": "#10B981"},
+                            "bgcolor": "#1E293B",
                         },
                     )
                 )
@@ -278,12 +329,11 @@ def render():
                     height=220,
                     margin=dict(l=10, r=10, t=30, b=10),
                     paper_bgcolor="rgba(0,0,0,0)",
+                    font=dict(color="#F8FAFC"),
                 )
                 st.plotly_chart(fig_exc, use_container_width=True)
 
-            st.markdown(
-                f"#### Section-Wise Competency Breakdown — {selected_row['name']}"
-            )
+            st.markdown(f"#### Section-Wise Competency Breakdown — {selected_row['name']}")
 
             skills_score = float(selected_row.get("skills_score", selected_score))
             projects_score = float(selected_row.get("projects_score", selected_score))
@@ -305,24 +355,26 @@ def render():
                 text="Score",
                 color="Section",
                 color_discrete_map={
-                    "SKILLS": "#FF9500",
-                    "PROJECTS": "#FF3B30",
-                    "EXPERIENCE": "#AF52DE",
-                    "SUMMARY": "#00C7BE",
+                    "SKILLS": "#F59E0B",
+                    "PROJECTS": "#EF4444",
+                    "EXPERIENCE": "#A855F7",
+                    "SUMMARY": "#06B6D4",
                 },
             )
             fig_bar.update_traces(
                 texttemplate="%{text}%",
                 textposition="outside",
+                textfont=dict(color="#F8FAFC"),
                 marker=dict(cornerradius=8),
             )
             fig_bar.update_layout(
-                xaxis=dict(range=[0, 115], showgrid=False),
-                yaxis=dict(showgrid=False, categoryorder="total ascending"),
+                xaxis=dict(range=[0, 115], showgrid=False, color="#F8FAFC"),
+                yaxis=dict(showgrid=False, categoryorder="total ascending", color="#F8FAFC"),
                 height=300,
                 margin=dict(l=10, r=20, t=20, b=10),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
+                font=dict(color="#F8FAFC"),
                 showlegend=False,
             )
             st.plotly_chart(fig_bar, use_container_width=True)
@@ -367,6 +419,7 @@ def render():
                                     response = requests.post(
                                         f"{API_URL}/screening/generate-questions/{row['candidate_id']}",
                                         params={"job_id": active_job_id},
+                                        timeout=90,
                                     )
 
                                     if response.status_code == 200:
@@ -388,6 +441,7 @@ def render():
                         st.markdown("#### 📧 Email Questions to Recruiter/Manager")
                         recipient_email = st.text_input(
                             "Recipient Email",
+                            placeholder="hiring.manager@company.com",
                             key=f"email_input_{row['candidate_id']}",
                         )
 
@@ -409,6 +463,7 @@ def render():
                                                 "job_id": active_job_id,
                                                 "email": recipient_email,
                                             },
+                                            timeout=60,
                                         )
                                         if email_res.status_code == 200:
                                             st.success("Email sent successfully!")

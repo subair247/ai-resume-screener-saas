@@ -1,3 +1,4 @@
+import time
 import requests
 import streamlit as st
 from frontend.utils.api_client import login_user, register_user
@@ -6,6 +7,7 @@ from frontend.utils.api_client import login_user, register_user
 def render():
     st.markdown("<div style='padding-top: 2.5rem;'></div>", unsafe_allow_html=True)
 
+    hydrated = st.session_state.get("portal_hydrated", False)
     _, center_col, _ = st.columns([1, 1.35, 1])
 
     with center_col:
@@ -15,10 +17,21 @@ def render():
         with st.form("auth_portal_form", clear_on_submit=False):
             email = st.text_input("Email", placeholder="recruiter@company.com")
             password = st.text_input("Password", type="password", placeholder="Enter your password")
-            submit_label = "Sign In to Workspace" if choice == "Login" else "Create Recruiter Account"
-            submitted = st.form_submit_button(submit_label, use_container_width=True)
 
-        if submitted:
+            if not hydrated:
+                submit_label = "Initializing Workspace..."
+            elif choice == "Login":
+                submit_label = "Sign In to Workspace"
+            else:
+                submit_label = "Create Recruiter Account"
+
+            submitted = st.form_submit_button(
+                submit_label,
+                use_container_width=True,
+                disabled=not hydrated,
+            )
+
+        if submitted and hydrated:
             clean_email = email.strip().lower()
             if not clean_email or not password:
                 st.warning("Please enter both your email and password.")
@@ -51,3 +64,8 @@ def render():
                     st.warning("Backend server is still waking up from sleep. Wait 15 seconds and try registering again.")
                 except requests.exceptions.RequestException as e:
                     st.error(f"Unable to connect to backend server: {e}")
+
+    if not hydrated:
+        time.sleep(0.35)
+        st.session_state["portal_hydrated"] = True
+        st.rerun()

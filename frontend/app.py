@@ -19,6 +19,7 @@ st.set_page_config(
 
 API_URL = "https://ai-resume-screener-saas.onrender.com"
 
+
 @st.cache_data
 def get_ai_background_svg_b64() -> str:
     svg = """
@@ -47,7 +48,6 @@ def get_ai_background_svg_b64() -> str:
       <rect width="1920" height="1080" fill="url(#glow2)"/>
       <rect width="1920" height="1080" fill="url(#glow3)"/>
 
-      <!-- Neural Network & Document Screening Constellation -->
       <g stroke="#38BDF8" stroke-opacity="0.16" stroke-width="1.4" fill="none">
         <line x1="180" y1="210" x2="460" y2="140"/>
         <line x1="460" y1="140" x2="780" y2="260"/>
@@ -93,7 +93,6 @@ def get_ai_background_svg_b64() -> str:
         <circle cx="1710" cy="790" r="4.5"/>
       </g>
 
-      <!-- Subtle Concentric AI Scanner Rings (Top Right) -->
       <g stroke="#6366F1" stroke-opacity="0.14" fill="none">
         <circle cx="1640" cy="220" r="140" stroke-width="1.2"/>
         <circle cx="1640" cy="220" r="220" stroke-width="1" stroke-dasharray="8 8"/>
@@ -109,26 +108,36 @@ def inject_custom_ui():
     st.markdown(
         f"""
         <style>
-        /* Full-Screen AI Neural Background */
+        /* Full-Screen AI Neural Background & High-Contrast Base */
         .stApp, [data-testid="stAppViewContainer"] {{
             background-image: url("data:image/svg+xml;base64,{bg_b64}");
             background-size: cover;
             background-position: center center;
             background-repeat: no-repeat;
             background-attachment: fixed;
-            color: #F1F5F9;
+            color: #F8FAFC !important;
+        }}
+
+        /* High-Contrast Headings, Labels, Markdown & Radio Text */
+        .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
+        [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3,
+        [data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label,
+        .stMarkdown p, .stMarkdown li, .stMarkdown span,
+        [data-testid="stRadio"] label p, [data-testid="stMetricLabel"] p,
+        [data-testid="stMetricValue"] div, [data-testid="stExpander"] summary p {{
+            color: #F8FAFC !important;
         }}
 
         [data-testid="stHeader"] {{
-            background: rgba(6, 11, 25, 0.55);
+            background: rgba(6, 11, 25, 0.65) !important;
             backdrop-filter: blur(12px);
         }}
 
         /* Frosted Glass Left Sidebar */
         [data-testid="stSidebar"] {{
-            background: linear-gradient(180deg, rgba(11, 18, 38, 0.88) 0%, rgba(8, 13, 28, 0.92) 100%);
+            background: linear-gradient(180deg, rgba(11, 18, 38, 0.92) 0%, rgba(8, 13, 28, 0.95) 100%) !important;
             backdrop-filter: blur(18px);
-            border-right: 1px solid rgba(56, 189, 248, 0.22);
+            border-right: 1px solid rgba(56, 189, 248, 0.25);
         }}
 
         /* Glassmorphic Cards, Expanders, Metrics & Dropzone */
@@ -136,57 +145,114 @@ def inject_custom_ui():
         [data-testid="stExpander"],
         [data-testid="stMetric"],
         [data-testid="stForm"] {{
-            background: rgba(15, 23, 42, 0.68) !important;
+            background: rgba(15, 23, 42, 0.78) !important;
             backdrop-filter: blur(14px);
-            border: 1px solid rgba(99, 102, 241, 0.28) !important;
+            border: 1px solid rgba(99, 102, 241, 0.35) !important;
             border-radius: 14px !important;
-            box-shadow: 0 8px 28px rgba(2, 6, 23, 0.45);
+            box-shadow: 0 8px 28px rgba(2, 6, 23, 0.5);
+        }}
+
+        [data-testid="stFileUploaderDropzone"] section,
+        [data-testid="stFileUploaderDropzone"] small,
+        [data-testid="stFileUploaderDropzone"] span {{
+            color: #E2E8F0 !important;
         }}
 
         [data-testid="stMetric"] {{
             padding: 14px 18px !important;
         }}
 
-        /* Inputs & Textareas */
-        .stTextInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
-            background-color: rgba(15, 23, 42, 0.78) !important;
-            border: 1px solid rgba(148, 163, 184, 0.28) !important;
-            border-radius: 10px !important;
+        /* High-Contrast Alerts (Info, Success, Warning, Error) */
+        [data-testid="stAlert"] {{
+            background-color: rgba(15, 23, 42, 0.88) !important;
+            border-radius: 12px !important;
             color: #F8FAFC !important;
+        }}
+        [data-testid="stAlert"] p, [data-testid="stAlert"] span {{
+            color: #F8FAFC !important;
+        }}
+
+        /* Inputs, Textareas & Selectboxes */
+        [data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="textarea"] {{
+            background-color: rgba(15, 23, 42, 0.92) !important;
+            border: 1px solid rgba(148, 163, 184, 0.38) !important;
+            border-radius: 10px !important;
+        }}
+
+        .stTextInput input, .stTextArea textarea, [data-baseweb="select"] > div {{
+            background-color: rgba(15, 23, 42, 0.92) !important;
+            color: #F8FAFC !important;
+            -webkit-text-fill-color: #F8FAFC !important;
+        }}
+
+        [data-baseweb="select"] > div {{
+            border: 1px solid rgba(148, 163, 184, 0.38) !important;
+            border-radius: 10px !important;
+        }}
+
+        .stTextInput input::placeholder, .stTextArea textarea::placeholder {{
+            color: #94A3B8 !important;
+            -webkit-text-fill-color: #94A3B8 !important;
+            opacity: 1 !important;
         }}
 
         .stTextInput input:focus, .stTextArea textarea:focus {{
             border-color: #38BDF8 !important;
-            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22) !important;
+            box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25) !important;
+        }}
+
+        /* Dark Styling for Password Show/Hide Eye Button (Removes White Box) */
+        [data-baseweb="input"] button,
+        [data-testid="stTextInput"] button {{
+            background-color: rgba(30, 41, 59, 0.92) !important;
+            color: #E2E8F0 !important;
+            border: none !important;
+            border-left: 1px solid rgba(148, 163, 184, 0.25) !important;
+            border-radius: 0 9px 9px 0 !important;
+            box-shadow: none !important;
+        }}
+
+        [data-baseweb="input"] button svg,
+        [data-testid="stTextInput"] button svg {{
+            fill: #E2E8F0 !important;
+            color: #E2E8F0 !important;
+        }}
+
+        /* Hide Overlapping "Press Enter to submit form" Hint */
+        [data-testid="InputInstructions"] {{
+            display: none !important;
         }}
 
         /* Gradient Action Buttons */
         .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {{
             background: linear-gradient(135deg, #2563EB 0%, #0891B2 100%) !important;
             color: #FFFFFF !important;
-            border: 1px solid rgba(125, 211, 252, 0.35) !important;
+            border: 1px solid rgba(125, 211, 252, 0.4) !important;
             border-radius: 10px !important;
             font-weight: 600 !important;
             padding: 0.5rem 1.15rem !important;
             transition: all 0.2s ease-in-out !important;
-            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.25);
+            box-shadow: 0 4px 16px rgba(14, 165, 233, 0.28);
         }}
 
         .stButton > button:hover, .stFormSubmitButton > button:hover, .stDownloadButton > button:hover {{
             transform: translateY(-1px);
-            box-shadow: 0 6px 22px rgba(56, 189, 248, 0.42);
+            box-shadow: 0 6px 22px rgba(56, 189, 248, 0.45);
             border-color: #7DD3FC !important;
         }}
 
-        /* Subtle Divider Lines */
+        .stButton > button:disabled, .stFormSubmitButton > button:disabled {{
+            opacity: 0.6 !important;
+            cursor: wait !important;
+        }}
+
         hr {{
-            border-color: rgba(148, 163, 184, 0.18) !important;
+            border-color: rgba(148, 163, 184, 0.22) !important;
         }}
         </style>
         """,
         unsafe_allow_html=True,
     )
-
 
 def extract_email_from_jwt(token: str) -> str:
     try:
@@ -196,7 +262,6 @@ def extract_email_from_jwt(token: str) -> str:
         return payload.get("sub", "recruiter@ai-screener.com")
     except Exception:
         return "recruiter@ai-screener.com"
-
 
 def render_sidebar_profile(email: str):
     local_part = email.split("@")[0] if "@" in email else email
@@ -214,15 +279,15 @@ def render_sidebar_profile(email: str):
     st.sidebar.markdown(
         f"""
         <div style="
-            background: linear-gradient(135deg, rgba(30, 58, 138, 0.48) 0%, rgba(15, 23, 42, 0.85) 100%);
-            border: 1px solid rgba(56, 189, 248, 0.32);
+            background: linear-gradient(135deg, rgba(30, 58, 138, 0.55) 0%, rgba(15, 23, 42, 0.9) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.35);
             border-radius: 14px;
             padding: 14px;
             margin-bottom: 14px;
             display: flex;
             align-items: center;
             gap: 12px;
-            box-shadow: 0 6px 20px rgba(2, 6, 23, 0.4);
+            box-shadow: 0 6px 20px rgba(2, 6, 23, 0.45);
         ">
             <div style="
                 width: 44px;
@@ -253,7 +318,7 @@ def render_sidebar_profile(email: str):
                     {display_name}
                 </div>
                 <div style="
-                    color: #94A3B8;
+                    color: #CBD5E1;
                     font-size: 0.78rem;
                     white-space: nowrap;
                     overflow: hidden;
@@ -266,7 +331,7 @@ def render_sidebar_profile(email: str):
                     display: inline-flex;
                     align-items: center;
                     gap: 5px;
-                    font-size: 0.7rem;
+                    font-size: 0.72rem;
                     color: #34D399;
                     font-weight: 600;
                 ">
@@ -279,7 +344,6 @@ def render_sidebar_profile(email: str):
         unsafe_allow_html=True,
     )
 
-
 inject_custom_ui()
 
 if "logged_in" not in st.session_state:
@@ -290,6 +354,8 @@ if "user_email" not in st.session_state:
     st.session_state["user_email"] = None
 if "current_job_id" not in st.session_state:
     st.session_state["current_job_id"] = None
+if "last_synced_job_id" not in st.session_state:
+    st.session_state["last_synced_job_id"] = None
 
 if not st.session_state["logged_in"]:
     login.render()
@@ -310,41 +376,86 @@ else:
     headers = {"Authorization": f"Bearer {st.session_state['token']}"}
     try:
         jobs_res = requests.get(f"{API_URL}/jobs/", headers=headers, timeout=30)
-        jobs = jobs_res.json() if jobs_res.status_code == 200 else []
+        raw_jobs = jobs_res.json() if jobs_res.status_code == 200 else []
     except Exception:
-        jobs = []
+        raw_jobs = []
 
-    job_options = {job["title"]: job["id"] for job in jobs}
+    # Filter out any previously saved empty jobs
+    valid_jobs = [
+        job for job in raw_jobs if isinstance(job, dict) and str(job.get("title", "")).strip()
+    ]
+    job_map = {str(job["title"]).strip(): job for job in valid_jobs}
+
+    if st.session_state.get("pending_select_job_title") in job_map:
+        st.session_state["sidebar_select_active_job"] = st.session_state.pop(
+            "pending_select_job_title"
+        )
 
     selected_job_title = st.sidebar.selectbox(
         "Select Active Job",
-        options=list(job_options.keys()) if job_options else ["No Jobs Found"],
+        options=list(job_map.keys()) if job_map else ["No Jobs Found"],
         key="sidebar_select_active_job",
     )
 
-    if job_options:
-        st.session_state["current_job_id"] = job_options[selected_job_title]
+    # Auto-populate Upload Hub Title & JD whenever Select Active Job changes
+    if job_map and selected_job_title in job_map:
+        selected_job = job_map[selected_job_title]
+        st.session_state["current_job_id"] = selected_job["id"]
+
+        if st.session_state["last_synced_job_id"] != selected_job["id"]:
+            clean_title = str(selected_job["title"]).strip()
+            clean_desc = str(selected_job.get("description") or "").strip()
+            st.session_state["persisted_job_title"] = clean_title
+            st.session_state["persisted_job_desc"] = clean_desc
+            st.session_state["upload_job_title_input"] = clean_title
+            st.session_state["upload_job_desc_input"] = clean_desc
+            st.session_state["last_synced_job_id"] = selected_job["id"]
+
+    # Clear Create New Job inputs cleanly prior to widget instantiation
+    if st.session_state.get("reset_new_job_form"):
+        st.session_state["sidebar_new_job_title"] = ""
+        st.session_state["sidebar_new_job_desc"] = ""
+        st.session_state["reset_new_job_form"] = False
+
+    if st.session_state.get("job_created_notice"):
+        st.sidebar.success(st.session_state.pop("job_created_notice"))
 
     with st.sidebar.expander("Create New Job"):
-        new_title = st.text_input("Job Title", key="sidebar_new_job_title")
-        new_desc = st.text_area("Job Description", key="sidebar_new_job_desc")
-        if st.button("Save Job", key="sidebar_save_job_btn"):
-            create_res = requests.post(
-                f"{API_URL}/jobs/",
-                json={"title": new_title, "description": new_desc},
-                headers=headers,
-                timeout=30,
-            )
-            if create_res.status_code == 200:
-                st.success("Job created successfully!")
-                st.rerun()
-            else:
-                st.error("Failed to create job.")
+        new_title = st.text_input(
+            "Job Title",
+            placeholder="e.g., AI / ML Engineer",
+            key="sidebar_new_job_title",
+        )
+        new_desc = st.text_area(
+            "Job Description",
+            placeholder="Paste required skills, responsibilities, and experience...",
+            key="sidebar_new_job_desc",
+        )
+        if st.button("Save Job", key="sidebar_save_job_btn", use_container_width=True):
+            clean_new_title = new_title.strip()
+            clean_new_desc = new_desc.strip()
 
-    if choice == "Upload Hub":
-        upload_hub.render()
-    elif choice == "Analytics Dashboard":
-        analytics.render()
+            if not clean_new_title or not clean_new_desc:
+                st.warning("Please enter both a Job Title and Job Description before saving.")
+            else:
+                try:
+                    create_res = requests.post(
+                        f"{API_URL}/jobs/",
+                        json={"title": clean_new_title, "description": clean_new_desc},
+                        headers=headers,
+                        timeout=30,
+                    )
+                    if create_res.status_code == 200:
+                        st.session_state["reset_new_job_form"] = True
+                        st.session_state["pending_select_job_title"] = clean_new_title
+                        st.session_state["job_created_notice"] = (
+                            f"Saved job '{clean_new_title}'!"
+                        )
+                        st.rerun()
+                    else:
+                        st.error("Failed to create job.")
+                except Exception as e:
+                    st.error(f"Connection error while saving job: {e}")
 
     st.sidebar.markdown("---")
     if st.sidebar.button("Logout", key="sidebar_logout_btn", use_container_width=True):
@@ -352,6 +463,15 @@ else:
         st.session_state["token"] = None
         st.session_state["user_email"] = None
         st.session_state["current_job_id"] = None
+        st.session_state["last_synced_job_id"] = None
         st.session_state["current_batch_ids"] = []
+        st.session_state["uploaded_batch_names"] = []
         st.session_state["matched_results"] = []
+        st.session_state["persisted_job_title"] = ""
+        st.session_state["persisted_job_desc"] = ""
         st.rerun()
+
+    if choice == "Upload Hub":
+        upload_hub.render()
+    elif choice == "Analytics Dashboard":
+        analytics.render()
